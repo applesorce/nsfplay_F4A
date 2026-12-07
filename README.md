@@ -9,5 +9,3 @@
   - `tools/gui/third_party/imgui/` は Dear ImGui(MIT、同梱の LICENSE.txt)。
 - `doc/` : 仕様(NSFP)、説明書(`F4A_STUDIO_MANUAL.md`)、元セッション宛の報告。
 - `f4a_ref/` : F4A の参照モデル。
-
-PVI サンプル(808/909)と、それから作ったテストデータは、権利が未確認のため、このリポジトリに含めていない。
