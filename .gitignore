@@ -7,10 +7,6 @@ nsfplay/contrib/nsf2wav
 nsfplay/contrib/nsfmeta
 tools/nsfplay_sdl
 tools/gui/f4a_studio
-# user-provided PVI samples and test data derived from them (rights not checked)
-doc/pvi_samples/
-doc/f4a_test_nsf/
-doc/pvi_tool_test/
 # vendored Dear ImGui: keep only what the GUI build needs
 tools/gui/third_party/imgui/examples/
 tools/gui/third_party/imgui/.github/
