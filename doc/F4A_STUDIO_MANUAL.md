@@ -105,3 +105,19 @@ NSFP(NSF + PVI)  → エミュレータや実機側で鳴らす
 - `tools/gui/f4a_studio.cpp`: この GUI 本体
 - `tools/gui/third_party/imgui/`: GUI の部品(Dear ImGui、MIT ライセンス)
 - `nsfplay/contrib/nsfp.h`、`doc/NSFP_FORMAT.md`: NSFP の読み書きと仕様
+
+## MML で曲を作る(NSD.Lib)
+
+F4A Studio で作った PVI を、MML の曲から鳴らせる。ドライバは `nsdlib/`(NSD.Lib に F4A を足したもの)。書き方と動作は、FMP v4 の ADPCM パートに合わせてある。
+
+1. ドライバを作る: `cd nsdlib && ./build_linux.sh nsd_f4a`(`bin/nsd_f4a.bin` ができる)。
+2. コンパイラを作る: `cd nsdlib/src/nsc && make`。
+3. MML を書く(例は `nsdlib/sample/f4a/f4a_test.mml`)。
+   - `#Code "nsd_f4a.bin"` でドライバを指定する。
+   - `F4A{ "x.pvi"  0, 0  1, 1 }` で、PVI と、サンプル番号(`@n`)に対応する PVI の番号を決める。Delta-N とパンも指定できる。
+   - FMP の `A` / `E` 行(Start / Stop / Delta-N を数値で書く)も、`F4A{}` の中で書ける(書いた順にサンプル番号が付く)。
+   - F4A のトラックは `TR6`。パンは `Pan 0〜3`(0 無音、1 左、2 右、3 両方。実機はモノラルなので、音は変わらない)。音符は音程(o5 = 元の速さ)、`@n` でサンプルを選ぶ、`v0〜15` が音量、`q` を付けると、ゲートの終わりでサンプルが止まる(付けなければ最後まで鳴る)。
+4. コンパイルする: `nsc -N -FPout.nsfp song.mml`。NSF と、PVI を同梱した NSFP ができる。NSFP は、この GUI の「3. 聴く」でそのまま聴ける。
+
+ppmck でも作れる(`ppmck/`、`make` でビルド)。MML は `#EX-F4A`、`#F4A-PVI sample.pvi`、`@F4A0 = { 0 }`、トラック `c` で書く。NSF までを ppmck が作り、NSFP は `tools/nsfp_pack` でまとめる。書き方と動作の説明は **`doc/F4A_MML_MANUAL.md`**(NSD.Lib と ppmck の両方)。
+
