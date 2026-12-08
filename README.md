@@ -19,4 +19,5 @@
 
 - このリポジトリの自作部分(`tools/`、`doc/`、`f4a_ref/` など)は **BSD-2-Clause**(`LICENSE`)。
 - `nsfplay/` は元の nsfplay の条件、`tools/gui/third_party/imgui/` は Dear ImGui(MIT)に従う。
+- F4A の音源コア(`nes_f4a.{h,cpp}`)は、ymfm(BSD-3-Clause、Copyright (c) 2021 Aaron Giles)の ADPCM-B の処理を元にしています。ライセンス表示は、各ファイルの先頭にあります。
 - fork 2 つ(nsdlib_F4A、ppmck_F4A)は、それぞれ元のリポジトリの条件に従う。
