@@ -17,6 +17,10 @@
 #include "../pvitool/pvilib.h"
 #include "../../nsfplay/contrib/nsfp.h"
 
+#include "xgm/xgm.h"
+#include "xgm/player/nsf/nsfplay.h"
+#include "xgm/player/nsf/nsfconfig.h"
+
 namespace fs = std::filesystem;
 
 static bool g_ja = false;   // a Japanese font was loaded
@@ -161,6 +165,78 @@ struct Audition
   }
 };
 
+// ---------------------------------------------------------------- song player (nsfplay core)
+struct Chip { const char *name; int lo, n; };
+static const Chip kChips[9] = {{"APU", 0, 2}, {"DMC", 2, 3}, {"FDS", 5, 1}, {"MMC5", 6, 3}, {"5B", 9, 3}, {"VRC6", 12, 3}, {"VRC7", 15, 6}, {"N163", 21, 8}, {"F4A", 29, 1}};
+
+struct SongPlayer
+{
+  SDL_AudioDeviceID dev = 0;
+  xgm::NSF *nsf = nullptr; xgm::NSFPlayerConfig *cfg = nullptr; xgm::NSFPlayer *pl = nullptr;
+  bool loaded = false, playing = false, has_f4a = false;
+  int track = 0, total = 0; unsigned muted = 0; float f4a_db = 0;
+  volatile int peak = 0; std::string title;
+
+  static void cb(void *u, Uint8 *st, int len)
+  {
+    SongPlayer *p = (SongPlayer *)u; int16_t *o = (int16_t *)st; int n = len / 2;
+    if (!p->pl) { memset(st, 0, len); p->peak = 0; return; }
+    p->pl->Render(o, n);
+    int pk = 0; for (int i = 0; i < n; i++) pk = std::max(pk, std::abs((int)o[i]));
+    p->peak = pk;
+  }
+  bool init()
+  {
+    SDL_AudioSpec w{}, h{}; w.freq = 48000; w.format = AUDIO_S16SYS; w.channels = 1; w.samples = 1024; w.callback = cb; w.userdata = this;
+    dev = SDL_OpenAudioDevice(nullptr, 0, &w, &h, 0);
+    return dev != 0;
+  }
+  // nsf_bytes: plain NSF/NSFe image. pvi: empty = no F4A data.
+  bool load(const nsfp::Bytes &nsf_bytes, const nsfp::Bytes &pvi, std::string &err)
+  {
+    if (!dev) { err = "no audio device"; return false; }
+    xgm::NSF *n = new xgm::NSF; xgm::NSFPlayerConfig *c = new xgm::NSFPlayerConfig; xgm::NSFPlayer *p = new xgm::NSFPlayer;
+    std::vector<uint8_t> img = nsf_bytes;   // NSF::Load wants a non-const pointer
+    if (!n->Load(img.data(), (uint32_t)img.size())) { err = std::string("NSF: ") + n->LoadError(); delete n; delete c; delete p; return false; }
+    n->playlist_mode = false; n->title_unknown = true; n->enable_multi_tracks = true;
+    n->time_in_ms = n->loop_in_ms = n->fade_in_ms = n->loop_num = -1; n->playtime_unknown = true;
+    n->SetDefaults(24 * 3600 * 1000, 0, 1);
+    (*c)["APU2_OPTION5"] = 0; (*c)["APU2_OPTION7"] = 0;
+    p->SetConfig(c);
+    if (!pvi.empty())
+    {
+      size_t off; if (!nsfp::pvi_data_area(pvi, off, err)) { err = "PVI: " + err; delete n; delete c; delete p; return false; }
+      p->SetF4AData(pvi.data() + off, (uint32_t)(pvi.size() - off));
+    }
+    if (!p->Load(n)) { err = "player load failed"; delete n; delete c; delete p; return false; }
+    p->SetPlayFreq(48000); p->SetChannels(1);
+    SDL_PauseAudioDevice(dev, 1);
+    SDL_LockAudioDevice(dev);
+    xgm::NSF *on = nsf; xgm::NSFPlayerConfig *oc = cfg; xgm::NSFPlayer *op = pl;
+    nsf = n; cfg = c; pl = p; track = n->song; total = n->total_songs; has_f4a = !pvi.empty();
+    pl->SetSong(track); pl->Reset(); apply_locked();
+    title = n->title ? (const char *)n->title : "";
+    SDL_UnlockAudioDevice(dev);
+    delete op; delete oc; delete on;
+    loaded = true; playing = true; SDL_PauseAudioDevice(dev, 0);
+    return true;
+  }
+  void apply_locked()
+  {
+    int mask = 0; for (int i = 0; i < 9; i++) if (muted & (1u << i)) mask |= ((1 << kChips[i].n) - 1) << kChips[i].lo;
+    (*cfg)["MASK"] = mask; pl->Notify(-1);
+    pl->f4a->SetMaster(0.09 * std::pow(10.0, f4a_db / 20.0));
+  }
+  void apply() { if (!loaded) return; SDL_LockAudioDevice(dev); apply_locked(); SDL_UnlockAudioDevice(dev); }
+  void set_track(int t)
+  {
+    if (!loaded) return; track = (t % total + total) % total;
+    SDL_LockAudioDevice(dev); pl->SetSong(track); pl->Reset(); apply_locked(); SDL_UnlockAudioDevice(dev);
+  }
+  void toggle() { if (!loaded) return; playing = !playing; SDL_PauseAudioDevice(dev, playing ? 0 : 1); }
+  void stop_all() { if (loaded && playing) toggle(); }
+};
+
 // ---------------------------------------------------------------- model
 struct Sample
 {
@@ -184,7 +260,7 @@ struct App
   std::string log;
   Browser br; int br_purpose = 0;   // 1 add wav, 2 save pvi, 3 nsf, 4 pvi in, 5 out nsfp
   std::string last_dir;
-  Audition au;
+  Audition au; SongPlayer sp; std::string play_msg;
 
   unsigned delta() const { return use_delta ? (unsigned)std::min(65535, std::max(1, delta_hex)) : pvi::delta_n_for(rate); }
   pvi::Settings settings() const
@@ -227,21 +303,37 @@ struct App
     pvi_msg = b;
   }
 
-  void do_pack()
+  // Reads the NSF and decides the PVI (converted above, or a file). with_pvi=false: no F4A data.
+  bool gather(nsfp::Bytes &nsf, nsfp::Bytes &pv, bool &with_pvi, std::string &err)
   {
-    pack_msg.clear(); std::string err; nsfp::Bytes nsf, pv;
-    if (!nsf_path[0]) { pack_msg = TR("Choose an NSF.", "NSF を選んでください。"); return; }
-    if (!slurp(nsf_path, nsf, err)) { pack_msg = err; return; }
-    if (!out_path[0]) { pack_msg = TR("Choose an output file.", "出力ファイルを指定してください。"); return; }
-    bool with_pvi = false;
+    with_pvi = false;
+    if (!nsf_path[0]) { err = TR("Choose an NSF.", "NSF を選んでください。"); return false; }
+    if (!slurp(nsf_path, nsf, err)) return false;
     if (use_built_pvi)
     {
       if (dirty || !pvi_ok) convert_all();
       if (pvi_ok) { pv = pvi_file; with_pvi = true; }
-      else if (!samples.empty()) { pack_msg = pvi_msg; return; }
+      else if (!samples.empty()) { err = pvi_msg; return false; }
     }
-    else if (pvi_in_path[0]) { if (!slurp(pvi_in_path, pv, err)) { pack_msg = err; return; } with_pvi = true; }
-    if (with_pvi) { size_t off; if (!nsfp::pvi_data_area(pv, off, err)) { pack_msg = std::string("PVI: ") + err; return; } }
+    else if (pvi_in_path[0]) { if (!slurp(pvi_in_path, pv, err)) return false; with_pvi = true; }
+    if (with_pvi) { size_t off; if (!nsfp::pvi_data_area(pv, off, err)) { err = std::string("PVI: ") + err; return false; } }
+    return true;
+  }
+
+  void do_play()
+  {
+    play_msg.clear(); std::string err; nsfp::Bytes nsf, pv; bool with_pvi;
+    au.stop();
+    if (!gather(nsf, pv, with_pvi, err)) { play_msg = err; return; }
+    if (!sp.load(nsf, with_pvi ? pv : nsfp::Bytes(), err)) { play_msg = err; return; }
+    play_msg = with_pvi ? TR("Loaded (with F4A data).", "読み込みました(F4A データあり)。") : TR("Loaded (no F4A data: F4A is off).", "読み込みました(F4A データなし: F4A は無効)。");
+  }
+
+  void do_pack()
+  {
+    pack_msg.clear(); std::string err; nsfp::Bytes nsf, pv; bool with_pvi;
+    if (!gather(nsf, pv, with_pvi, err)) { pack_msg = err; return; }
+    if (!out_path[0]) { pack_msg = TR("Choose an output file.", "出力ファイルを指定してください。"); return; }
     std::vector<nsfp::Chunk> ch;
     ch.push_back({{'N', 'S', 'F', ' '}, nsfp::FLAG_CRITICAL, nsf});
     if (with_pvi) ch.push_back({{'F', '4', 'A', ' '}, nsfp::FLAG_CRITICAL, pv});
@@ -264,7 +356,7 @@ static void ui_samples(App &a)
   { a.br.start(TR("Add WAV files", "WAV を追加"), ".wav", false, true, a.last_dir); a.br_purpose = 1; }
   ImGui::SameLine(); ImGui::TextDisabled("%s", TR("(or drop files onto the window)", "(ウィンドウにファイルをドロップしても追加できます)"));
 
-  ImGui::BeginChild("samples", ImVec2(0, 200), true);
+  ImGui::BeginChild("samples", ImVec2(0, 170), true);
   if (ImGui::BeginTable("t", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY))
   {
     ImGui::TableSetupScrollFreeze(0, 1);
@@ -376,6 +468,31 @@ static void ui_pack(App &a)
   if (!a.log.empty()) ImGui::TextColored(ImVec4(1, .5f, .4f, 1), "%s", a.log.c_str());
 }
 
+static void ui_play(App &a)
+{
+  SongPlayer &p = a.sp;
+  ImGui::SeparatorText(TR("3. Play (NSF + PVI above)", "3. 再生(上の NSF と PVI)"));
+  if (ImGui::Button(TR("Load and play", "読み込んで再生"), ImVec2(160, 0))) a.do_play();
+  ImGui::SameLine(); ImGui::TextUnformatted(a.play_msg.c_str());
+  if (!p.loaded) return;
+  if (ImGui::Button(p.playing ? TR("Pause", "一時停止") : TR("Play", "再生"), ImVec2(90, 0))) p.toggle();
+  ImGui::SameLine(); if (ImGui::Button(TR("Restart", "頭から"))) { p.set_track(p.track); if (!p.playing) p.toggle(); }
+  ImGui::SameLine(); if (ImGui::Button("<")) p.set_track(p.track - 1);
+  ImGui::SameLine(); ImGui::Text("%s %d / %d", TR("Track", "曲"), p.track + 1, p.total);
+  ImGui::SameLine(); if (ImGui::Button(">")) p.set_track(p.track + 1);
+  if (!p.title.empty()) { ImGui::SameLine(); ImGui::TextDisabled("%s", p.title.c_str()); }
+  ImGui::SetNextItemWidth(260);
+  if (ImGui::SliderFloat(TR("F4A gain (dB)", "F4A の音量(dB)"), &p.f4a_db, -12, 12, "%+.1f")) p.apply();
+  ImGui::SameLine(); ImGui::TextColored(p.has_f4a ? ImVec4(.5f, 1, .5f, 1) : ImVec4(1, .6f, .3f, 1), "F4A %s", p.has_f4a ? "ON" : "OFF");
+  ImGui::TextUnformatted(TR("Chips (checked = sounding):", "音源(チェックあり = 鳴る):"));
+  for (int i = 0; i < 9; i++)
+  {
+    bool on = !(p.muted & (1u << i)); ImGui::SameLine();
+    if (ImGui::Checkbox(kChips[i].name, &on)) { if (on) p.muted &= ~(1u << i); else p.muted |= 1u << i; p.apply(); }
+  }
+  ImGui::ProgressBar(std::min(1.0f, p.peak / 32768.0f), ImVec2(-1, 14), "");
+}
+
 static std::string find_jp_font()
 {
   const char *c[] = {
@@ -395,7 +512,7 @@ int main(int argc, char **argv)
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
   SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-  SDL_Window *win = SDL_CreateWindow("F4A Studio", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 960, 820, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+  SDL_Window *win = SDL_CreateWindow("F4A Studio", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 960, 900, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
   if (!win) { fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
   SDL_GLContext gl = SDL_GL_CreateContext(win);
   if (!gl) { fprintf(stderr, "GL context: %s\n", SDL_GetError()); return 1; }
@@ -409,16 +526,19 @@ int main(int argc, char **argv)
   if (!jp.empty() && io.Fonts->AddFontFromFileTTF(jp.c_str(), 17.0f)) g_ja = true;
   ImGui_ImplSDL2_InitForOpenGL(win, gl); ImGui_ImplOpenGL3_Init("#version 130");
 
-  App app; app.au.init();
+  App app; app.au.init(); app.sp.init();
   { std::error_code ec; app.last_dir = fs::current_path(ec).string(); }
 
-  // command line: files to add; "--pack OUT.nsfp" (with an .nsf among the files) packs without opening the UI
-  std::string headless_out;
+  // command line: files to add; "--play" loads and plays at start; "--pack OUT.nsfp" (with an .nsf among the files) packs without opening the UI
+  std::string headless_out; bool autoplay = false;
   for (int i = 1; i < argc; i++)
   {
-    if (std::string(argv[i]) == "--pack" && i + 1 < argc) headless_out = argv[++i]; else app.add_file(argv[i]);
+    if (std::string(argv[i]) == "--pack" && i + 1 < argc) headless_out = argv[++i];
+    else if (std::string(argv[i]) == "--play") autoplay = true;
+    else app.add_file(argv[i]);
   }
   if (argc > 1) app.convert_all();
+  if (autoplay) app.do_play();
   if (!headless_out.empty())
   {
     snprintf(app.out_path, sizeof app.out_path, "%s", headless_out.c_str());
@@ -438,8 +558,8 @@ int main(int argc, char **argv)
     }
     ImGui_ImplOpenGL3_NewFrame(); ImGui_ImplSDL2_NewFrame(); ImGui::NewFrame();
     ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(io.DisplaySize);
-    ImGui::Begin("main", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-    ui_samples(app); ImGui::Spacing(); ui_pack(app);
+    ImGui::Begin("main", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+    ui_samples(app); ImGui::Spacing(); ui_pack(app); ImGui::Spacing(); ui_play(app);
     if (app.br.ui() && !app.br.picked.empty())
     {
       const std::vector<std::string> &p = app.br.picked;
