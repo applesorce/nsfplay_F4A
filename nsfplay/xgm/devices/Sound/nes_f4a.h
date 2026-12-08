@@ -1,5 +1,5 @@
-// F4A (Famicom 4bit ADPCM) reference device for the nsfplay device framework
-//. Behaviour = the YM2608 ADPCM-B playback path as ymfm
+// F4A (Famicom 4bit ADPCM) reference device for the nsfplay device framework.
+// Behaviour = the YM2608 ADPCM-B playback path as ymfm
 // models it (external-memory play only: no record, no CPU-fed data, no IRQ):
 // registers 00H-0FH at $41E0-$41EF, 32-byte address unit, linear interpolation
 // between samples, LIMIT wrap, REPEAT, EOS, level >> 8.
