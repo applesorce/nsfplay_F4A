@@ -17,7 +17,30 @@
 
 ## ライセンス
 
-- このリポジトリの自作部分(`tools/`、`doc/`、`f4a_ref/` など)は **BSD-2-Clause**(`LICENSE`)。
-- `nsfplay/` は元の nsfplay の条件、`tools/gui/third_party/imgui/` は Dear ImGui(MIT)に従う。
-- F4A の音源コア(`nes_f4a.{h,cpp}`)は、ymfm(BSD-3-Clause、Copyright (c) 2021 Aaron Giles)の ADPCM-B の処理を元にしています。ライセンス表示は、各ファイルの先頭にあります。
-- fork 2 つ(nsdlib_F4A、ppmck_F4A)は、それぞれ元のリポジトリの条件に従う。
+このリポジトリは、出所の違うコードの集まりです。**部分ごとに、それぞれのライセンスが適用されます。** 全体を 1 つのライセンスにはしていません。
+
+| 部分 | ライセンス |
+|---|---|
+| 自作部分(`tools/`、`doc/`、`f4a_ref/` など、下に挙げた以外) | **BSD-2-Clause**(`LICENSE`) |
+| F4A の音源コア(`nsfplay/xgm/devices/Sound/nes_f4a.{h,cpp}`、`f4a_ref/sim/f4a/nes_f4a.{h,cpp}`) | ymfm の ADPCM-B の処理を元にしているので、**ymfm の BSD-3-Clause**(Copyright (c) 2021 Aaron Giles)。表示は、各ファイルの先頭にある |
+| `nsfplay/` | 下の「nsfplay の出所」を参照 |
+| `nsfplay/contrib/nlohmann/` | nlohmann/json(MIT) |
+| `tools/gui/third_party/imgui/` | Dear ImGui(MIT、同梱の `LICENSE.txt`)。中の stb 系のファイルは、各ファイルの表記に従う(ライセンス名がないものは、元のソースのライセンスに従う) |
+| fork 2 つ(nsdlib_F4A、ppmck_F4A) | それぞれ元のリポジトリの条件に従う |
+
+### nsfplay の出所
+
+`nsfplay/` は、次の順に引き継がれたコードに、F4A を足したものです。
+
+1. **NSFPlay/NSFPlug**(Brezza、Digital Sound Antiques)。元のコード。
+2. **bbbradsmith/nsfplay**(Brad Smith)。1 のフォーク。`nsfplay/readme.txt` で、「元のコードは自由に配布してよいと解釈する。同じ寛容なライセンスをこの版にも適用する。制限なく再利用してよい」と表明している。
+3. **HoppingTappy/nsfplay**。2 のフォーク。ライセンスの表明は、追加されていない。
+4. このリポジトリ。3 に F4A を足したもの。
+
+注意:
+- `nsfplay/readme.txt` は、2(Brad Smith)の文面のままです。「This code is maintained by Brad Smith」の部分は、このリポジトリには当てはまりません。許諾の文は、Brad Smith 本人の表明です。
+- 3 と 4 の追加分には、独自のライセンス表明がありません。4 の F4A 関連の追加は、このリポジトリの自作部分と同じ **BSD-2-Clause** とします。
+- `nsfplay/` に同梱されている第三者のコードは、それぞれ元の条件に従います。**ファイルにライセンス名が書かれていないものは、元のソースのライセンスに従います。**
+  - `km6502`(`xgm/devices/CPU/km6502/`): `nsfplay/xgm/readme.txt` に、パブリックドメインと書かれている。
+  - `emu2149`、`emu2212`、`emu2413`(Mitsutaka Okazaki): `xgm/devices/Sound/legacy/` の各ファイルの表記に従う(ライセンス名がないものは、元のソースのライセンスに従う)。
+  - Winamp 2 の SDK のヘッダ(Nullsoft)と、KbMedia Player の SDK(Kobarin): 著作権は、それぞれ元の作者にある(`nsfplay/xgm/readme.txt`)。
