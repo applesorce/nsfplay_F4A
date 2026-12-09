@@ -55,6 +55,22 @@ jobs:
           mkdir f4a_studio-windows-x64
           cp tools/gui/f4a_studio.exe f4a_studio-windows-x64/
           cp /mingw64/bin/SDL2.dll /mingw64/bin/libwinpthread-1.dll f4a_studio-windows-x64/
+          # MSYS2's SDL2 is sdl2-compat: it LoadLibrary()s SDL3.dll at run time, so it is not in the import table.
+          strings -a f4a_studio-windows-x64/SDL2.dll > sdl2.strings
+          if grep -q 'SDL3\.dll' sdl2.strings; then
+            cp /mingw64/bin/SDL3.dll f4a_studio-windows-x64/
+          fi
+          for pass in 1 2 3; do
+            for f in f4a_studio-windows-x64/*.exe f4a_studio-windows-x64/*.dll; do
+              [ -f "$f" ] || continue
+              for dll in $(objdump -p "$f" | awk '/DLL Name/{print $3}'); do
+                if [ -f "/mingw64/bin/$dll" ]; then cp -n "/mingw64/bin/$dll" f4a_studio-windows-x64/; fi
+              done
+            done
+          done
+          echo "bundled:"; ls f4a_studio-windows-x64
+          echo "DLL names referenced by strings in the package:"
+          strings -a f4a_studio-windows-x64/*.exe f4a_studio-windows-x64/*.dll | grep -o -i -E '[A-Za-z0-9_+.-]+\.dll' | sort -u || true
           cp LICENSE f4a_studio-windows-x64/
           zip -r f4a_studio-windows-x64.zip f4a_studio-windows-x64
           objdump -p f4a_studio-windows-x64/f4a_studio.exe | grep "DLL Name"
