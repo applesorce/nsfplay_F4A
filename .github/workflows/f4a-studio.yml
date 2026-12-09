@@ -12,16 +12,40 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev
       - run: sh tools/gui/build.sh
+      - name: Build the other tools
+        run: |
+          NP=nsfplay; L=$NP/contrib/libnsfplay.a; FL="-std=c++17 -O2 -Wno-deprecated-declarations -Wno-unused-result"
+          mkdir -p tools-out
+          g++ $FL -I$NP -I$NP/xgm -o tools-out/nsfp_pack tools/nsfp_pack.cpp
+          g++ $FL -o tools-out/pvi_make tools/pvitool/pvi_make.cpp
+          g++ $FL -I$NP -I$NP/xgm -o tools-out/pvi_play tools/pvi_play.cpp $L
+          g++ $FL $(sdl2-config --cflags) -I$NP -I$NP/xgm -o tools-out/nsfplay_sdl tools/nsfplay_sdl.cpp $L $(sdl2-config --libs)
+          for t in nsf2wav nsfmeta; do cp $NP/contrib/$t tools-out/; done
       - name: Package
         run: |
-          mkdir f4a_studio-linux-x86_64
-          cp tools/gui/f4a_studio f4a_studio-linux-x86_64/
-          cp LICENSE f4a_studio-linux-x86_64/
-          tar czf f4a_studio-linux-x86_64.tar.gz f4a_studio-linux-x86_64
+          d=f4a-tools-linux-x86_64
+          mkdir -p $d/bin $d/doc
+          cp tools/gui/f4a_studio tools-out/* $d/bin/
+          cp doc/*.md $d/doc/
+          cp README.md LICENSE $d/
+          cp dist/README_RELEASE.md $d/
+          ls $d/bin
+          tar czf $d.tar.gz $d
+          # library + headers for developers
+          l=f4a-nsfplay-lib-linux-x86_64
+          mkdir -p $l/lib
+          make -C nsfplay/contrib install-headers DESTDIR=$PWD/libstage PREFIX=/usr
+          mkdir -p $l/include && cp -a libstage/usr/include/nsfplay $l/include/
+          cp nsfplay/contrib/nsfp.h $l/include/nsfplay/
+          cp nsfplay/contrib/libnsfplay.a nsfplay/contrib/libnsfplay.so $l/lib/
+          cp README.md LICENSE $l/
+          tar czf $l.tar.gz $l
       - uses: actions/upload-artifact@v4
         with:
-          name: f4a_studio-linux-x86_64
-          path: f4a_studio-linux-x86_64.tar.gz
+          name: f4a-tools-linux-x86_64
+          path: |
+            f4a-tools-linux-x86_64.tar.gz
+            f4a-nsfplay-lib-linux-x86_64.tar.gz
 
   windows:
     runs-on: windows-latest
@@ -41,43 +65,74 @@ jobs:
             mingw-w64-x86_64-SDL2
       - name: Build
         run: |
-          cd nsfplay/contrib && make release && cd ../../tools/gui
-          IM=third_party/imgui
-          NP=../../nsfplay
-          g++ -std=c++17 -O2 -Wall -Wno-unused-result $(sdl2-config --cflags) -Wno-deprecated-declarations \
-            -I$IM -I$IM/backends -I$NP -o f4a_studio.exe \
-            f4a_studio.cpp $IM/imgui.cpp $IM/imgui_draw.cpp $IM/imgui_tables.cpp $IM/imgui_widgets.cpp \
-            $IM/backends/imgui_impl_sdl2.cpp $IM/backends/imgui_impl_opengl3.cpp $NP/contrib/libnsfplay.a \
-            -static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -liconv -Wl,-Bdynamic \
-            $(sdl2-config --libs) -lopengl32 -limm32
+          cd nsfplay/contrib && make release && cd ../..
+          NP=nsfplay; L=$NP/contrib/libnsfplay.a; FL="-std=c++17 -O2 -Wno-deprecated-declarations -Wno-unused-result"
+          LK="-static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -liconv -Wl,-Bdynamic"
+          mkdir -p tools-out
+          IM=tools/gui/third_party/imgui
+          g++ $FL -Wall $(sdl2-config --cflags) -I$IM -I$IM/backends -I$NP -o tools-out/f4a_studio.exe \
+            tools/gui/f4a_studio.cpp $IM/imgui.cpp $IM/imgui_draw.cpp $IM/imgui_tables.cpp $IM/imgui_widgets.cpp \
+            $IM/backends/imgui_impl_sdl2.cpp $IM/backends/imgui_impl_opengl3.cpp $L \
+            $LK $(sdl2-config --libs) -lopengl32 -limm32
+          g++ $FL -I$NP -I$NP/xgm -o tools-out/nsfp_pack.exe tools/nsfp_pack.cpp $LK
+          g++ $FL -o tools-out/pvi_make.exe tools/pvitool/pvi_make.cpp $LK
+          g++ $FL -I$NP -I$NP/xgm -o tools-out/pvi_play.exe tools/pvi_play.cpp $L $LK
+          g++ $FL $(sdl2-config --cflags) -I$NP -I$NP/xgm -o tools-out/nsfplay_sdl.exe tools/nsfplay_sdl.cpp $L $LK $(sdl2-config --libs)
+          for t in nsf2wav nsfmeta; do
+            test -f $NP/contrib/$t.exe
+            cp $NP/contrib/$t.exe tools-out/
+          done
+          ls tools-out
       - name: Package
         run: |
-          mkdir f4a_studio-windows-x64
-          cp tools/gui/f4a_studio.exe f4a_studio-windows-x64/
-          cp /mingw64/bin/SDL2.dll /mingw64/bin/libwinpthread-1.dll f4a_studio-windows-x64/
+          d=f4a-tools-windows-x64
+          mkdir -p $d/bin $d/doc
+          cp tools-out/*.exe $d/bin/
+          cp /mingw64/bin/SDL2.dll $d/bin/
           # MSYS2's SDL2 is sdl2-compat: it LoadLibrary()s SDL3.dll at run time, so it is not in the import table.
-          strings -a f4a_studio-windows-x64/SDL2.dll > sdl2.strings
+          strings -a $d/bin/SDL2.dll > sdl2.strings
           if grep -q 'SDL3\.dll' sdl2.strings; then
-            cp /mingw64/bin/SDL3.dll f4a_studio-windows-x64/
+            cp /mingw64/bin/SDL3.dll $d/bin/
           fi
-          for pass in 1 2 3; do
-            for f in f4a_studio-windows-x64/*.exe f4a_studio-windows-x64/*.dll; do
+          changed=1; n=0
+          while [ $changed -eq 1 ] && [ $n -lt 10 ]; do
+            changed=0; n=$((n+1))
+            for f in $d/bin/*.exe $d/bin/*.dll; do
               [ -f "$f" ] || continue
               for dll in $(objdump -p "$f" | awk '/DLL Name/{print $3}'); do
-                if [ -f "/mingw64/bin/$dll" ]; then cp -n "/mingw64/bin/$dll" f4a_studio-windows-x64/; fi
+                if [ ! -f "$d/bin/$dll" ] && [ -f "/mingw64/bin/$dll" ]; then cp "/mingw64/bin/$dll" $d/bin/; changed=1; fi
               done
             done
           done
-          echo "bundled:"; ls f4a_studio-windows-x64
-          echo "DLL names referenced by strings in the package:"
-          strings -a f4a_studio-windows-x64/*.exe f4a_studio-windows-x64/*.dll | grep -o -i -E '[A-Za-z0-9_+.-]+\.dll' | sort -u || true
-          cp LICENSE f4a_studio-windows-x64/
-          zip -r f4a_studio-windows-x64.zip f4a_studio-windows-x64
-          objdump -p f4a_studio-windows-x64/f4a_studio.exe | grep "DLL Name"
+          # every import must now be next to the exe or a Windows system DLL
+          missing=0
+          for f in $d/bin/*.exe $d/bin/*.dll; do
+            for dll in $(objdump -p "$f" | awk '/DLL Name/{print $3}'); do
+              case "$dll" in api-ms-*|API-MS-*) continue;; esac
+              if [ ! -f "$d/bin/$dll" ] && [ ! -f "/c/Windows/System32/$dll" ]; then echo "::error::unresolved import: $f needs $dll"; missing=1; fi
+            done
+          done
+          [ $missing -eq 0 ]
+          echo "bundled:"; ls $d/bin
+          cp doc/*.md $d/doc/
+          cp README.md LICENSE $d/
+          cp dist/README_RELEASE.md $d/
+          zip -r $d.zip $d
+          # library + headers for developers
+          l=f4a-nsfplay-lib-windows-x64
+          mkdir -p $l/lib $l/include
+          make -C nsfplay/contrib install-headers DESTDIR=$PWD/libstage PREFIX=/usr
+          cp -a libstage/usr/include/nsfplay $l/include/
+          cp nsfplay/contrib/nsfp.h $l/include/nsfplay/
+          cp nsfplay/contrib/libnsfplay.a $l/lib/
+          cp README.md LICENSE $l/
+          zip -r $l.zip $l
       - uses: actions/upload-artifact@v4
         with:
-          name: f4a_studio-windows-x64
-          path: f4a_studio-windows-x64.zip
+          name: f4a-tools-windows-x64
+          path: |
+            f4a-tools-windows-x64.zip
+            f4a-nsfplay-lib-windows-x64.zip
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -92,5 +147,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            f4a_studio-linux-x86_64.tar.gz
-            f4a_studio-windows-x64.zip
+            f4a-tools-linux-x86_64.tar.gz
+            f4a-tools-windows-x64.zip
+            f4a-nsfplay-lib-linux-x86_64.tar.gz
+            f4a-nsfplay-lib-windows-x64.zip
