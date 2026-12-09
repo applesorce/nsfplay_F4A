@@ -36,6 +36,7 @@ jobs:
           update: true
           install: >-
             make
+            zip
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-SDL2
       - name: Build
@@ -53,9 +54,10 @@ jobs:
         run: |
           mkdir f4a_studio-windows-x64
           cp tools/gui/f4a_studio.exe f4a_studio-windows-x64/
-          cp /mingw64/bin/SDL2.dll f4a_studio-windows-x64/
+          cp /mingw64/bin/SDL2.dll /mingw64/bin/libwinpthread-1.dll f4a_studio-windows-x64/
           cp LICENSE f4a_studio-windows-x64/
-          7z a f4a_studio-windows-x64.zip f4a_studio-windows-x64 || powershell -Command "Compress-Archive f4a_studio-windows-x64 f4a_studio-windows-x64.zip"
+          zip -r f4a_studio-windows-x64.zip f4a_studio-windows-x64
+          objdump -p f4a_studio-windows-x64/f4a_studio.exe | grep "DLL Name"
       - uses: actions/upload-artifact@v4
         with:
           name: f4a_studio-windows-x64
