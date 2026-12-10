@@ -14,7 +14,7 @@
   - ppmck 版: [applesorce/ppmck_F4A](https://github.com/applesorce/ppmck_F4A)(munshkr/ppmck の fork、ブランチ `master`)
   - Dn-FamiTracker 版(トラッカー): [N-SPC700/Dn-FamiTracker](https://github.com/N-SPC700/Dn-FamiTracker)(F4A 対応、NSF/NSFP 書き出し付き)
   - この親リポジトリの中に `nsdlib/` と `ppmck/` として clone して使う(親では git の管理から除外してある)。
-  - ライセンスと著作権は、それぞれ元のリポジトリに従う。
+  - ライセンスと著作権は、それぞれ元のリポジトリに従う(Dn-FamiTracker 版は N-SPC700/Dn-FamiTracker のライセンス)。
 - `f4a_ref/` : F4A の参照モデル。
 
 ## ライセンス
@@ -30,6 +30,7 @@
 | `tools/third_party/minimp3/` | minimp3(lieff、CC0 1.0、同梱の `LICENSE`)。MP3 のデコードに使う |
 | `tools/gui/third_party/imgui/` | Dear ImGui(MIT、同梱の `LICENSE.txt`)。中の stb 系のファイルは、各ファイルの表記に従う(ライセンス名がないものは、元のソースのライセンスに従う) |
 | fork 2 つ(nsdlib_F4A、ppmck_F4A) | それぞれ元のリポジトリの条件に従う |
+| Dn-FamiTracker 版(N-SPC700/Dn-FamiTracker) | [N-SPC700/Dn-FamiTracker](https://github.com/N-SPC700/Dn-FamiTracker) のライセンス(`LICENSE.md`)に従う。本体は GPLv3 以降 |
 
 ### nsfplay の出所
 
