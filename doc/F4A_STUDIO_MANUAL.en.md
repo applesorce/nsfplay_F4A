@@ -68,6 +68,7 @@ NSFP (NSF + PVI)  → play in an emulator, or on the hardware side
 ### 3. Play (the NSF and PVI above)
 
 - **Load and play**: plays the NSF and PVI on the screen (the one converted above, or an existing file) as they are, without writing an NSFP. With an NSF but no PVI, F4A plays as OFF (disabled).
+- **Open NSFP**: choose a written NSFP and it takes out the NSF and the F4A data (PVI) inside and plays them at once. The NSF and PVI fields above do not change. Dropping an NSFP file on the window does the same.
 - **Pause / From the start / < >**: playback controls, and switching the song (track).
 - **F4A volume (dB)**: changes the volume of F4A alone by ±12 dB, relative to the provisional reference (MASTER 0.09).
 - **Sound-source checks**: nine sources, from the APU to F4A. An unchecked source is silent. Use it to hear F4A alone, or everything but F4A.
@@ -76,7 +77,7 @@ NSFP (NSF + PVI)  → play in an emulator, or on the hardware side
 
 ## 4. Listen to what you made
 
-- "3. Play" in the GUI plays without writing an NSFP. To listen to an NSFP you have written, use the following.
+- "3. Play" in the GUI plays without writing an NSFP. An NSFP you have written can be played with "Open NSFP". To listen without a window, use the following.
 - An NSFP, or an NSF (with a same-name `.pvi` next to it), plays with `tools/nsfplay_sdl FILE` (an SDL player; for the keys, see the window's title bar and the top of `tools/nsfplay_sdl.cpp`).
 - Make a test NSF: `python3 tools/mknsf_f4a.py in.pvi out.nsf` (it makes a song that plays the sounds of the PVI in order and repeats).
 - Write to WAV: `nsfplay/contrib/nsf2wav --track=1 -l 5000 in.nsfp out.wav` (`-l` is the length in milliseconds).
@@ -94,7 +95,7 @@ It also works without opening the window.
 ## 6. What is not confirmed, and limits
 
 - The input is WAV and MP3 (told apart by the file extension). MP3 is decoded as MPEG-1/2/2.5 Layer III, and stereo is averaged to mono. When an MP3 is compressed, some silence may be added at the start of the song.
-- The GUI can play the NSF and PVI on the screen. It cannot open a written NSFP file and play it (`tools/nsfplay_sdl` can play it).
+- The GUI can play the NSF and PVI on the screen. A written NSFP file can be opened and played separately with "Open NSFP" (it does not use the NSF and PVI on the screen).
 - It has been built and run on Linux only. Windows and Mac are not confirmed.
 - The PVI layout follows two PVI files at hand (808.PVI and 909.PVI) and the F4A model. It has not been checked by playing on a real PC-98 player.
 - The encoder picks the nearest value for each sample, one at a time. Quiet samples (amplitude around 2000) get a low SNR of 15–17 dB. This is thought to come from the minimum step of ADPCM, but it has not been confirmed.

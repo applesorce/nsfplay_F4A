@@ -258,7 +258,7 @@ struct App
   char nsf_path[1024] = ""; char pvi_in_path[1024] = ""; bool use_built_pvi = true; char manifest[2048] = ""; char out_path[1024] = "";
   std::string pack_msg;
   std::string log;
-  Browser br; int br_purpose = 0;   // 1 add wav, 2 save pvi, 3 nsf, 4 pvi in, 5 out nsfp
+  Browser br; int br_purpose = 0;   // 1 add wav, 2 save pvi, 3 nsf, 4 pvi in, 5 out nsfp, 6 open nsfp
   std::string last_dir;
   Audition au; SongPlayer sp; std::string play_msg;
 
@@ -279,6 +279,7 @@ struct App
     std::string e = lower_ext(p);
     if (e == ".wav" || e == ".mp3") add_wav(p);
     else if (e == ".nsf" || e == ".nsfe") snprintf(nsf_path, sizeof nsf_path, "%s", p.c_str());
+    else if (e == ".nsfp") open_nsfp(p);
     else if (e == ".pvi") { snprintf(pvi_in_path, sizeof pvi_in_path, "%s", p.c_str()); use_built_pvi = false; }
     else log = std::string("unsupported file: ") + p;
     last_dir = fs::path(p).parent_path().string();
@@ -318,6 +319,19 @@ struct App
     else if (pvi_in_path[0]) { if (!slurp(pvi_in_path, pv, err)) return false; with_pvi = true; }
     if (with_pvi) { size_t off; if (!nsfp::pvi_data_area(pv, off, err)) { err = std::string("PVI: ") + err; return false; } }
     return true;
+  }
+
+  // Opens an NSFP file (NSF + optional PVI) and plays it, independent of the fields above.
+  void open_nsfp(const std::string &path)
+  {
+    play_msg.clear(); std::string err; nsfp::Bytes raw; nsfp::Parsed pr;
+    au.stop();
+    if (!slurp(path, raw, err)) { play_msg = err; return; }
+    if (!nsfp::parse(raw.data(), raw.size(), pr, err)) { play_msg = path + ": " + err; return; }
+    nsfp::Bytes pv = pr.has_f4a ? pr.f4a : nsfp::Bytes();
+    if (!sp.load(pr.nsf, pv, err)) { play_msg = err; return; }
+    play_msg = std::string(TR("Opened ", "開きました: ")) + fs::path(path).filename().string() + (pr.has_f4a ? TR(" (with F4A data)", "(F4A データあり)") : TR(" (no F4A data: F4A is off)", "(F4A データなし: F4A は無効)"));
+    last_dir = fs::path(path).parent_path().string();
   }
 
   void do_play()
@@ -471,8 +485,10 @@ static void ui_pack(App &a)
 static void ui_play(App &a)
 {
   SongPlayer &p = a.sp;
-  ImGui::SeparatorText(TR("3. Play (NSF + PVI above)", "3. 再生(上の NSF と PVI)"));
+  ImGui::SeparatorText(TR("3. Play (NSF + PVI above, or an NSFP)", "3. 再生(上の NSF と PVI、または NSFP)"));
   if (ImGui::Button(TR("Load and play", "読み込んで再生"), ImVec2(160, 0))) a.do_play();
+  ImGui::SameLine();
+  if (ImGui::Button(TR("Open NSFP...", "NSFP を開く..."))) { a.br.start(TR("Open NSFP", "NSFP を開く"), ".nsfp", false, false, a.last_dir); a.br_purpose = 6; }
   ImGui::SameLine(); ImGui::TextUnformatted(a.play_msg.c_str());
   if (!p.loaded) return;
   if (ImGui::Button(p.playing ? TR("Pause", "一時停止") : TR("Play", "再生"), ImVec2(90, 0))) p.toggle();
@@ -571,6 +587,7 @@ int main(int argc, char **argv)
                 if (!spit(path, app.pvi_file, err)) app.pvi_msg = err; else app.pvi_msg = std::string(TR("Saved ", "保存しました: ")) + path; } break;
       case 3: snprintf(app.nsf_path, sizeof app.nsf_path, "%s", p[0].c_str()); break;
       case 4: snprintf(app.pvi_in_path, sizeof app.pvi_in_path, "%s", p[0].c_str()); break;
+      case 6: app.open_nsfp(p[0]); break;
       case 5: { std::string path = p[0]; if (lower_ext(path) != ".nsfp") path += ".nsfp"; snprintf(app.out_path, sizeof app.out_path, "%s", path.c_str()); } break;
       }
     }
