@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """mknsf_f4a.py: make a small NSF that plays the samples of a PVI through F4A ($41E0-$41EF).
 
-  mknsf_f4a.py in.pvi out.nsf [rounds]
+  mknsf_f4a.py [--no-apu] in.pvi out.nsf [rounds]
 
 Song 1   = demo: also plays an APU pulse arpeggio (C E G E, 16 frames per note) for level comparison; plays every non-empty PVI table entry in order (waits for EOS, then a short gap),
            and repeats the whole set `rounds` times (default 100), then stops.
 Song n>1 = plays only the (n-1)-th non-empty entry once.
+--no-apu = song 1 plays only F4A (no pulse arpeggio, $4015/$4000 untouched).
 The (start, end) table of the entries is embedded in the NSF, because the 6502 cannot read the
 PVI table. The F4A data itself is NOT in the NSF: supply it as the .PVI beside the NSF, or pack
 both with nsfp_pack.
@@ -35,6 +36,8 @@ class Asm:
         return self.b
 
 def main():
+    no_apu = '--no-apu' in sys.argv
+    if no_apu: sys.argv.remove('--no-apu')
     if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     pvi = open(sys.argv[1], 'rb').read()
@@ -63,9 +66,10 @@ def main():
     a.label('demo')
     a.op(0xA9, 0x01, 0x85, V_MODE)                       # demo mode
     a.op(0xA9, 0x00, 0x85, V_IDX, 0x85, V_ROUND, 0x85, V_GAP)
-    a.op(0xA9, 0xFF, 0x85, V_FR)                         # frame counter (first PLAY wraps to 0)
-    a.op(0xA9, 0x01, 0x8D, 0x15, 0x40)                   # $4015: enable pulse 1
-    a.op(0xA9, 0xBC, 0x8D, 0x00, 0x40)                   # $4000: duty 50%, const volume 12
+    if not no_apu:
+        a.op(0xA9, 0xFF, 0x85, V_FR)                     # frame counter (first PLAY wraps to 0)
+        a.op(0xA9, 0x01, 0x8D, 0x15, 0x40)               # $4015: enable pulse 1
+        a.op(0xA9, 0xBC, 0x8D, 0x00, 0x40)               # $4000: duty 50%, const volume 12
     a.abs_op(0x20, 'setup'); a.op(0xA2, 0x00); a.abs_op(0x20, 'start'); a.op(0x60)
     # setup: pan (ignored by the emulator), Delta-N, level
     a.label('setup')
@@ -86,10 +90,11 @@ def main():
     a.label('play')
     a.op(0xA5, V_MODE); a.br(0xD0, 'p_on'); a.op(0x60)   # single mode / finished: nothing
     a.label('p_on')
-    a.op(0xE6, V_FR, 0xA5, V_FR, 0x29, 0x0F); a.br(0xD0, 'p_f4a')   # inc fr ; lda fr ; and #$0F ; bne f4a
-    a.op(0xA5, V_FR, 0x4A, 0x4A, 0x4A, 0x4A, 0x29, 0x03, 0xAA)     # note = (fr>>4)&3 -> X
-    a.abs_op(0xBD, 'nlo'); a.op(0x8D, 0x02, 0x40)                    # $4002 = timer low
-    a.abs_op(0xBD, 'nhi'); a.op(0x8D, 0x03, 0x40)                    # $4003 = timer high (restarts the note)
+    if not no_apu:
+        a.op(0xE6, V_FR, 0xA5, V_FR, 0x29, 0x0F); a.br(0xD0, 'p_f4a')   # inc fr ; lda fr ; and #$0F ; bne f4a
+        a.op(0xA5, V_FR, 0x4A, 0x4A, 0x4A, 0x4A, 0x29, 0x03, 0xAA)     # note = (fr>>4)&3 -> X
+        a.abs_op(0xBD, 'nlo'); a.op(0x8D, 0x02, 0x40)                    # $4002 = timer low
+        a.abs_op(0xBD, 'nhi'); a.op(0x8D, 0x03, 0x40)                    # $4003 = timer high (restarts the note)
     a.label('p_f4a')
     a.op(0xAD, 0xEE, 0x41, 0x29, 0x08); a.br(0xF0, 'p_idle')   # lda $41EE ; and #8 ; beq idle
     a.op(0x60)                                           # still BUSY
@@ -99,7 +104,9 @@ def main():
     a.label('p_next')
     a.op(0xA9, 0x00, 0x85, V_GAP, 0xE6, V_IDX, 0xA5, V_IDX, 0xC9, N); a.br(0x90, 'p_go')   # idx++ ; cmp #N ; bcc go
     a.op(0xA9, 0x00, 0x85, V_IDX, 0xE6, V_ROUND, 0xA5, V_ROUND, 0xC9, rounds); a.br(0x90, 'p_go')
-    a.op(0xA9, 0x00, 0x85, V_MODE, 0x8D, 0x15, 0x40, 0x60)   # all rounds done (APU off)
+    a.op(0xA9, 0x00, 0x85, V_MODE)                       # all rounds done
+    if not no_apu: a.op(0x8D, 0x15, 0x40)                # APU off
+    a.op(0x60)
     a.label('p_go')
     a.op(0xA5, V_IDX, 0x0A, 0x0A, 0xAA); a.abs_op(0x20, 'start'); a.op(0x60)
 

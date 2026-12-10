@@ -12,6 +12,7 @@
 - **F4A ドライバ**(MML から F4A を鳴らす)は、別のリポジトリ:
   - NSD.Lib 版: [applesorce/nsdlib_F4A](https://github.com/applesorce/nsdlib_F4A)(Shaw02/nsdlib の fork、ブランチ `develop`)
   - ppmck 版: [applesorce/ppmck_F4A](https://github.com/applesorce/ppmck_F4A)(munshkr/ppmck の fork、ブランチ `master`)
+  - Dn-FamiTracker 版(トラッカー): [N-SPC700/Dn-FamiTracker](https://github.com/N-SPC700/Dn-FamiTracker)(F4A 対応、NSF/NSFP 書き出し付き)
   - この親リポジトリの中に `nsdlib/` と `ppmck/` として clone して使う(親では git の管理から除外してある)。
   - ライセンスと著作権は、それぞれ元のリポジトリに従う。
 - `f4a_ref/` : F4A の参照モデル。
