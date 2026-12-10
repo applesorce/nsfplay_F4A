@@ -2,6 +2,10 @@
 
 [HoppingTappy/nsfplay](https://github.com/HoppingTappy/nsfplay) に、架空の拡張音源 **F4A**(Famicom 4bit ADPCM)を追加したフォークと、F4A 用のツール類。
 
+## ダウンロード
+
+ビルド済みの F4A Studio と各ツールは、[Releases](https://github.com/applesorce/nsfplay_F4A/releases) から入手できます。
+
 ## 構成
 
 - `nsfplay/` : HoppingTappy/nsfplay のフォーク(F4A 追加)。ライセンスと著作権は、元の nsfplay に従う。
