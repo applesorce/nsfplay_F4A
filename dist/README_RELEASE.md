@@ -8,7 +8,7 @@
 | `nsfplay_sdl` | NSF / NSFP のプレイヤー(`nsfplay_sdl file.nsf|file.nsfp [file.pvi]`) |
 | `nsf2wav` | NSF を WAV に書き出す |
 | `nsfmeta` | NSF のタグ情報を読む |
-| `pvi_make` | WAV から PVI を作る(`pvi_make -o out.pvi a.wav b.wav ...`) |
+| `pvi_make` | WAV / MP3 から PVI を作る(`pvi_make -o out.pvi a.wav b.mp3 ...`) |
 | `pvi_play` | PVI の中のサンプルを WAV に書き出して確かめる |
 | `nsfp_pack` | NSF と PVI から NSFP を作る(`nsfp_pack out.nsfp in.nsf [in.pvi]`) |
 

@@ -1,5 +1,5 @@
 // F4A Studio: cross-platform GUI (SDL2 + OpenGL3 + Dear ImGui) for
-//   - making a PVI (F4A ADPCM bank) from WAV files, with a selectable sampling rate
+//   - making a PVI (F4A ADPCM bank) from WAV / MP3 files, with a selectable sampling rate
 //   - packing NSF + PVI into an NSFP container
 // Uses tools/pvitool/pvilib.h and nsfplay/contrib/nsfp.h.
 #include <SDL.h>
@@ -270,14 +270,14 @@ struct App
 
   void add_wav(const std::string &p)
   {
-    Sample s; s.path = p; s.loaded = pvi::read_wav(p, s.au, s.err);
+    Sample s; s.path = p; s.loaded = pvi::read_audio(p, s.au, s.err);
     if (!s.loaded) log = p + ": " + s.err;
     samples.push_back(std::move(s)); dirty = true;
   }
   void add_file(const std::string &p)
   {
     std::string e = lower_ext(p);
-    if (e == ".wav") add_wav(p);
+    if (e == ".wav" || e == ".mp3") add_wav(p);
     else if (e == ".nsf" || e == ".nsfe") snprintf(nsf_path, sizeof nsf_path, "%s", p.c_str());
     else if (e == ".pvi") { snprintf(pvi_in_path, sizeof pvi_in_path, "%s", p.c_str()); use_built_pvi = false; }
     else log = std::string("unsupported file: ") + p;
@@ -351,9 +351,9 @@ struct App
 // ---------------------------------------------------------------- UI
 static void ui_samples(App &a)
 {
-  ImGui::SeparatorText(TR("1. Samples (WAV)  -> PVI", "1. サンプル(WAV)→ PVI"));
-  if (ImGui::Button(TR("Add WAV...", "WAV を追加...")))
-  { a.br.start(TR("Add WAV files", "WAV を追加"), ".wav", false, true, a.last_dir); a.br_purpose = 1; }
+  ImGui::SeparatorText(TR("1. Samples (WAV / MP3)  -> PVI", "1. サンプル(WAV / MP3)→ PVI"));
+  if (ImGui::Button(TR("Add WAV/MP3...", "WAV/MP3 を追加...")))
+  { a.br.start(TR("Add WAV / MP3 files", "WAV / MP3 を追加"), ".wav;.mp3", false, true, a.last_dir); a.br_purpose = 1; }
   ImGui::SameLine(); ImGui::TextDisabled("%s", TR("(or drop files onto the window)", "(ウィンドウにファイルをドロップしても追加できます)"));
 
   ImGui::BeginChild("samples", ImVec2(0, 170), true);

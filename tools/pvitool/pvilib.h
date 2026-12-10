@@ -1,5 +1,5 @@
 // pvilib.h: building blocks of the PVI tool (header-only, no GUI dependencies).
-//   WAV reading -> mono float, sample-rate conversion, ADPCM-B encode/decode (F4A/YM2608 rules),
+//   WAV / MP3 reading -> mono float, sample-rate conversion, ADPCM-B encode/decode (F4A/YM2608 rules),
 //   PVI file builder.  The GUI will use the same functions.
 #ifndef PVILIB_H_
 #define PVILIB_H_
@@ -11,6 +11,11 @@
 #include <cstring>
 #include <string>
 #include <vector>
+
+// MP3 decoding: minimp3 (CC0), tools/third_party/minimp3. The buffer API only; no file I/O from the library.
+#define MINIMP3_IMPLEMENTATION
+#define MINIMP3_NO_STDIO
+#include "../third_party/minimp3/minimp3_ex.h"
 
 namespace pvi
 {
@@ -69,6 +74,40 @@ namespace pvi
       out.s[i] = (float)(acc / ch);
     }
     return true;
+  }
+
+  // MP3 (MPEG-1/2/2.5 Layer III, any channel count; mixed down to mono by averaging).
+  inline bool read_mp3(const std::string &path, Audio &out, std::string &err)
+  {
+    FILE *f = fopen(path.c_str(), "rb");
+    if (!f) { err = "cannot open " + path; return false; }
+    Bytes b; uint8_t t[8192]; size_t n;
+    while ((n = fread(t, 1, sizeof t, f)) > 0) b.insert(b.end(), t, t + n);
+    fclose(f);
+    static mp3dec_t dec;   // large; keep it off the stack
+    mp3dec_file_info_t info; memset(&info, 0, sizeof info);
+    int r = mp3dec_load_buf(&dec, b.data(), b.size(), &info, NULL, NULL);
+    if (r || !info.buffer || !info.samples || info.channels < 1 || info.hz < 1)
+    { free(info.buffer); err = path + ": cannot decode as MP3"; return false; }
+    size_t frames = info.samples / (size_t)info.channels;
+    out.rate = info.hz; out.s.assign(frames, 0.f);
+    for (size_t i = 0; i < frames; i++)
+    {
+      double acc = 0;
+      for (int c = 0; c < info.channels; c++) acc += info.buffer[i * info.channels + c] / 32768.0;
+      out.s[i] = (float)(acc / info.channels);
+    }
+    free(info.buffer);
+    return true;
+  }
+
+  // Picks the reader from the file extension (.mp3 -> MP3, anything else -> WAV).
+  inline bool read_audio(const std::string &path, Audio &out, std::string &err)
+  {
+    size_t d = path.find_last_of('.');
+    std::string e = d == std::string::npos ? "" : path.substr(d);
+    for (char &c : e) c = (char)tolower((unsigned char)c);
+    return e == ".mp3" ? read_mp3(path, out, err) : read_wav(path, out, err);
   }
 
   inline bool write_wav16(const std::string &path, const std::vector<int16_t> &pcm, unsigned rate)

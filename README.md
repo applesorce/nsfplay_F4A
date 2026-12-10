@@ -7,7 +7,8 @@
 - `nsfplay/` : HoppingTappy/nsfplay のフォーク(F4A 追加)。ライセンスと著作権は、元の nsfplay に従う。
 - `tools/` : PVI 作成ツール(`pvitool/`)、GUI(`gui/`、F4A Studio)、検証ツール。
   - `tools/gui/third_party/imgui/` は Dear ImGui(MIT、同梱の LICENSE.txt)。
-- `doc/` : 仕様(NSFP)、説明書(`F4A_STUDIO_MANUAL.md`、MML は `F4A_MML_MANUAL.md`)。
+  - `tools/third_party/minimp3/` は minimp3(CC0、MP3 のデコード用)。
+- `doc/` : 音源の仕様(`F4A_CHIP_SPEC.md`)、NSFP の仕様、説明書(`F4A_STUDIO_MANUAL.md`、英語版は `F4A_STUDIO_MANUAL.en.md`、MML は `F4A_MML_MANUAL.md`)。
 - **F4A ドライバ**(MML から F4A を鳴らす)は、別のリポジトリ:
   - NSD.Lib 版: [applesorce/nsdlib_F4A](https://github.com/applesorce/nsdlib_F4A)(Shaw02/nsdlib の fork、ブランチ `develop`)
   - ppmck 版: [applesorce/ppmck_F4A](https://github.com/applesorce/ppmck_F4A)(munshkr/ppmck の fork、ブランチ `master`)
@@ -25,6 +26,7 @@
 | F4A の音源コア(`nsfplay/xgm/devices/Sound/nes_f4a.{h,cpp}`、`f4a_ref/sim/f4a/nes_f4a.{h,cpp}`) | ymfm の ADPCM-B の処理を元にしているので、**ymfm の BSD-3-Clause**(Copyright (c) 2021 Aaron Giles)。表示は、各ファイルの先頭にある |
 | `nsfplay/` | 下の「nsfplay の出所」を参照 |
 | `nsfplay/contrib/nlohmann/` | nlohmann/json(MIT) |
+| `tools/third_party/minimp3/` | minimp3(lieff、CC0 1.0、同梱の `LICENSE`)。MP3 のデコードに使う |
 | `tools/gui/third_party/imgui/` | Dear ImGui(MIT、同梱の `LICENSE.txt`)。中の stb 系のファイルは、各ファイルの表記に従う(ライセンス名がないものは、元のソースのライセンスに従う) |
 | fork 2 つ(nsdlib_F4A、ppmck_F4A) | それぞれ元のリポジトリの条件に従う |
 

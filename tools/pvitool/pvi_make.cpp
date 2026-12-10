@@ -1,4 +1,4 @@
-// pvi_make: WAV files -> one PVI file (F4A / PC-98 ADPCM bank).
+// pvi_make: WAV / MP3 files -> one PVI file (F4A / PC-98 ADPCM bank).
 //
 //   pvi_make -o out.pvi [options] a.wav b.wav ...
 //     -r HZ          target sample rate (default 16000). The real rate is Delta-N * 8MHz/144 / 65536.
@@ -37,7 +37,7 @@ int main(int argc, char **argv)
     else if (a.size() > 1 && a[0] == '-') { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
     else in.push_back(a);
   }
-  if (outp.empty() || in.empty()) { fprintf(stderr, "usage: %s -o out.pvi [-r HZ | --delta N] [--gain DB] [--normalize [DB]] [--preview DIR] a.wav b.wav ...\n", argv[0]); return 2; }
+  if (outp.empty() || in.empty()) { fprintf(stderr, "usage: %s -o out.pvi [-r HZ | --delta N] [--gain DB] [--normalize [DB]] [--preview DIR] a.wav b.mp3 ...\n", argv[0]); return 2; }
   unsigned delta = delta_arg >= 0 ? (unsigned)delta_arg : pvi::delta_n_for(rate);
   if (delta < 1 || delta > 0xFFFF) { fprintf(stderr, "Delta-N out of range\n"); return 2; }
   double real = pvi::rate_of(delta);
@@ -47,7 +47,7 @@ int main(int argc, char **argv)
   for (size_t k = 0; k < in.size(); k++)
   {
     pvi::Audio au; std::string err;
-    if (!pvi::read_wav(in[k], au, err)) { fprintf(stderr, "%s\n", err.c_str()); return 1; }
+    if (!pvi::read_audio(in[k], au, err)) { fprintf(stderr, "%s\n", err.c_str()); return 1; }
     pvi::Settings st; st.delta = delta; st.gain_db = gain_db; st.normalize = norm; st.norm_db = norm_db;
     pvi::Converted cv = pvi::convert(au, st);
     pvi::Bytes &enc = cv.enc;
