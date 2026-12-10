@@ -42,6 +42,7 @@ NSFP (NSF + PVI)  → play in an emulator, or on the hardware side
 ### 1. Samples (WAV / MP3) → PVI
 
 - **Add WAV/MP3**: opens a file chooser. Ctrl+click selects several files. You can also drop files onto the window.
+- **Open PVI to edit**: choose an existing PVI and its sounds are listed (the list is replaced). You can "Remove" sounds you do not need, reorder them with "Up / Down", "Add" WAV/MP3, and write the result with "Save PVI". The original sound data is used as it is, so there is no loss (there is no "Original" listening and no SNR or peak display for these). Delta-N is filled into the direct-entry field from the opened PVI, and added WAVs are converted at that speed.
 - **List**: from the top, the entries become PVI numbers 0, 1, ... Click a row to select it.
   - After conversion the start, end, number of units, SNR and peak are shown. If the peak shows an orange `CLIP`, the sound is too loud and distorts. Lower the gain.
 - **Delete / Up / Down**: delete the selected row and reorder. The order becomes the PVI numbers as it is.

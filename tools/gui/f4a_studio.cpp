@@ -244,6 +244,7 @@ struct Sample
   pvi::Audio au; bool loaded = false; std::string err;
   pvi::Converted cv; bool converted = false;
   pvi::Entry entry{0, 0};
+  bool from_pvi = false;   // taken from an opened PVI: cv.enc is the ready ADPCM data (no source WAV)
 };
 
 struct App
@@ -258,7 +259,7 @@ struct App
   char nsf_path[1024] = ""; char pvi_in_path[1024] = ""; bool use_built_pvi = true; char manifest[2048] = ""; char out_path[1024] = "";
   std::string pack_msg;
   std::string log;
-  Browser br; int br_purpose = 0;   // 1 add wav, 2 save pvi, 3 nsf, 4 pvi in, 5 out nsfp, 6 open nsfp
+  Browser br; int br_purpose = 0;   // 1 add wav, 2 save pvi, 3 nsf, 4 pvi in, 5 out nsfp, 6 open nsfp, 7 open pvi to edit
   std::string last_dir;
   Audition au; SongPlayer sp; std::string play_msg;
 
@@ -285,12 +286,41 @@ struct App
     last_dir = fs::path(p).parent_path().string();
   }
 
+  // Opens a PVI and puts each of its sounds in the list (replacing it), so they can be removed, reordered
+  // and mixed with new WAV/MP3. The ADPCM data is kept as it is (no re-encoding).
+  void open_pvi_edit(const std::string &path)
+  {
+    pvi_msg.clear(); std::string err; pvi::Bytes f;
+    if (!slurp(path, f, err)) { pvi_msg = err; return; }
+    size_t off;
+    if (!nsfp::pvi_data_area(f, off, err)) { pvi_msg = path + ": " + err; return; }
+    unsigned n = f[11]; if (n < 1 || n > 128) { pvi_msg = path + ": " + TR("bad entry count", "件数が不正です"); return; }
+    std::vector<Sample> ns;
+    for (unsigned i = 0; i < n; i++)
+    {
+      unsigned st = pvi::le16(&f[0x10 + 4 * i]), en = pvi::le16(&f[0x12 + 4 * i]);
+      size_t b0 = off + (size_t)st * 32, b1 = off + ((size_t)en + 1) * 32;
+      if (en < st || b1 > f.size()) { pvi_msg = path + ": " + TR("entry ", "エントリ ") + std::to_string(i) + TR(" is outside the data", " がデータの範囲外です"); return; }
+      Sample sm; char nm[32]; snprintf(nm, sizeof nm, "PVI #%02u", i); sm.path = nm;
+      sm.from_pvi = true; sm.converted = true;
+      sm.cv.enc.assign(f.begin() + b0, f.begin() + b1); sm.cv.units = sm.cv.enc.size() / 32;
+      sm.cv.decoded = pvi::decode(sm.cv.enc.data(), sm.cv.enc.size());
+      ns.push_back(std::move(sm));
+    }
+    samples = std::move(ns); cur = -1; dirty = true; pvi_ok = false;
+    use_delta = true; delta_hex = pvi::le16(&f[8]); if (delta_hex < 1) delta_hex = 1;   // new WAVs are converted at the same speed
+    last_dir = fs::path(path).parent_path().string();
+    char b[256]; snprintf(b, sizeof b, TR("Opened %s: %u sounds, Delta-N 0x%04X", "開きました: %s、%u 件、Delta-N 0x%04X"), fs::path(path).filename().string().c_str(), n, delta_hex);
+    pvi_msg = b;
+  }
+
   void convert_all()
   {
     pvi_ok = false; pvi_msg.clear();
     std::vector<pvi::Bytes> blobs; pvi::Settings st = settings();
     for (auto &s : samples)
     {
+      if (s.from_pvi) { blobs.push_back(s.cv.enc); continue; }
       if (!s.loaded) { pvi_msg = s.path + ": " + s.err; return; }
       s.cv = pvi::convert(s.au, st); s.converted = true; blobs.push_back(s.cv.enc);
     }
@@ -368,7 +398,10 @@ static void ui_samples(App &a)
   ImGui::SeparatorText(TR("1. Samples (WAV / MP3)  -> PVI", "1. サンプル(WAV / MP3)→ PVI"));
   if (ImGui::Button(TR("Add WAV/MP3...", "WAV/MP3 を追加...")))
   { a.br.start(TR("Add WAV / MP3 files", "WAV / MP3 を追加"), ".wav;.mp3", false, true, a.last_dir); a.br_purpose = 1; }
-  ImGui::SameLine(); ImGui::TextDisabled("%s", TR("(or drop files onto the window)", "(ウィンドウにファイルをドロップしても追加できます)"));
+  ImGui::SameLine();
+  if (ImGui::Button(TR("Open PVI to edit...", "PVI を開いて編集...")))
+  { a.br.start(TR("Open PVI to edit", "編集する PVI を開く"), ".pvi", false, false, a.last_dir); a.br_purpose = 7; }
+  ImGui::SameLine(); ImGui::TextDisabled("%s", TR("(replaces the list; or drop WAV/MP3 to add)", "(一覧が置き換わります。WAV/MP3 のドロップで追加)"));
 
   ImGui::BeginChild("samples", ImVec2(0, 170), true);
   if (ImGui::BeginTable("t", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY))
@@ -386,13 +419,13 @@ static void ui_samples(App &a)
       char id[32]; snprintf(id, sizeof id, "%zu##r%zu", i, i);
       if (ImGui::Selectable(id, a.cur == (int)i, ImGuiSelectableFlags_SpanAllColumns)) a.cur = (int)i;
       ImGui::TableNextColumn(); ImGui::TextUnformatted(base_name(s.path).c_str());
-      ImGui::TableNextColumn(); if (s.loaded) ImGui::Text("%.0f", s.au.rate); else ImGui::TextColored(ImVec4(1, .4f, .4f, 1), "ERR");
+      ImGui::TableNextColumn(); if (s.from_pvi) ImGui::TextDisabled("PVI"); else if (s.loaded) ImGui::Text("%.0f", s.au.rate); else ImGui::TextColored(ImVec4(1, .4f, .4f, 1), "ERR");
       bool ok = s.converted && !a.dirty;
       ImGui::TableNextColumn(); if (ok) ImGui::Text("%04X", s.entry.start);
       ImGui::TableNextColumn(); if (ok) ImGui::Text("%04X", s.entry.end);
       ImGui::TableNextColumn(); if (ok) ImGui::Text("%zu", s.cv.units);
-      ImGui::TableNextColumn(); if (ok) ImGui::Text("%.1f", s.cv.snr);
-      ImGui::TableNextColumn(); if (ok) { if (s.cv.clipped) ImGui::TextColored(ImVec4(1, .5f, 0, 1), "%.0f CLIP", s.cv.peak); else ImGui::Text("%.0f", s.cv.peak); }
+      ImGui::TableNextColumn(); if (ok && !s.from_pvi) ImGui::Text("%.1f", s.cv.snr);
+      ImGui::TableNextColumn(); if (ok && !s.from_pvi) { if (s.cv.clipped) ImGui::TextColored(ImVec4(1, .5f, 0, 1), "%.0f CLIP", s.cv.peak); else ImGui::Text("%.0f", s.cv.peak); }
     }
     ImGui::EndTable();
   }
@@ -414,7 +447,7 @@ static void ui_samples(App &a)
   ImGui::SameLine(); ImGui::BeginDisabled(!has || !a.samples[a.cur].converted || a.dirty);
   if (ImGui::Button(TR("As F4A plays it", "F4A で鳴る音")) && has)
   {
-    Sample &s = a.samples[a.cur]; size_t n2 = std::min(s.cv.decoded.size(), s.cv.target.size());
+    Sample &s = a.samples[a.cur]; size_t n2 = s.from_pvi ? s.cv.decoded.size() : std::min(s.cv.decoded.size(), s.cv.target.size());
     std::vector<float> f(n2); for (size_t i = 0; i < n2; i++) f[i] = s.cv.decoded[i] / 32768.0f;
     a.au.play(f, pvi::rate_of(a.delta()));
   }
@@ -588,6 +621,7 @@ int main(int argc, char **argv)
       case 3: snprintf(app.nsf_path, sizeof app.nsf_path, "%s", p[0].c_str()); break;
       case 4: snprintf(app.pvi_in_path, sizeof app.pvi_in_path, "%s", p[0].c_str()); break;
       case 6: app.open_nsfp(p[0]); break;
+      case 7: app.open_pvi_edit(p[0]); break;
       case 5: { std::string path = p[0]; if (lower_ext(path) != ".nsfp") path += ".nsfp"; snprintf(app.out_path, sizeof app.out_path, "%s", path.c_str()); } break;
       }
     }
