@@ -1,6 +1,70 @@
 # nsfplay_F4A
 
+[English](#english) | [日本語](#日本語)
+
+---
+
+# English
+
+A fork of [HoppingTappy/nsfplay](https://github.com/HoppingTappy/nsfplay) that adds **F4A** (Famicom 4bit ADPCM, a fictional expansion chip), plus tools for F4A.
+
+## Download
+
+Built F4A Studio and the other tools are available from [Releases](https://github.com/applesorce/nsfplay_F4A/releases).
+
+## Layout
+
+- `nsfplay/`: the fork of HoppingTappy/nsfplay (with F4A added). License and copyright follow the original nsfplay.
+- `tools/`: the PVI tool (`pvitool/`), the GUI (`gui/`, F4A Studio) and verification tools.
+  - `tools/gui/third_party/imgui/` is Dear ImGui (MIT, with its LICENSE.txt).
+  - `tools/third_party/minimp3/` is minimp3 (CC0, for decoding MP3).
+- `doc/`: the chip spec (`F4A_CHIP_SPEC.md`), the NSFP spec, and the manuals (`F4A_STUDIO_MANUAL.md`, English version `F4A_STUDIO_MANUAL.en.md`, MML in `F4A_MML_MANUAL.md`).
+- **F4A drivers** (playing F4A from MML) are in separate repositories:
+  - NSD.Lib version: [applesorce/nsdlib_F4A](https://github.com/applesorce/nsdlib_F4A) (a fork of Shaw02/nsdlib, branch `develop`)
+  - ppmck version: [applesorce/ppmck_F4A](https://github.com/applesorce/ppmck_F4A) (a fork of munshkr/ppmck, branch `master`)
+  - Dn-FamiTracker version (tracker): [N-SPC700/Dn-FamiTracker](https://github.com/N-SPC700/Dn-FamiTracker) (F4A support, with NSF/NSFP export)
+  - Clone them into this repository as `nsdlib/` and `ppmck/` to use them (they are excluded from git in this repository).
+  - License and copyright follow the original repositories (for the Dn-FamiTracker version, the license of N-SPC700/Dn-FamiTracker).
+- `f4a_ref/`: the reference model of F4A.
+
+## License
+
+This repository is a collection of code from different origins. **Each part is under its own license.** The whole is not put under a single license.
+
+| Part | License |
+|---|---|
+| Own work (`tools/`, `doc/`, `f4a_ref/` and so on, except the ones listed below) | **BSD-2-Clause** (`LICENSE`) |
+| The F4A sound core (`nsfplay/xgm/devices/Sound/nes_f4a.{h,cpp}`, `f4a_ref/sim/f4a/nes_f4a.{h,cpp}`) | Based on the ADPCM-B processing of ymfm, so **BSD-3-Clause of ymfm** (Copyright (c) 2021 Aaron Giles). The notice is at the top of each file |
+| `nsfplay/` | See "Origin of nsfplay" below |
+| `nsfplay/contrib/nlohmann/` | nlohmann/json (MIT) |
+| `tools/third_party/minimp3/` | minimp3 (lieff, CC0 1.0, with its `LICENSE`). Used for decoding MP3 |
+| `tools/gui/third_party/imgui/` | Dear ImGui (MIT, with its `LICENSE.txt`). The stb files inside follow the notice of each file (a file with no license name follows the license of its original source) |
+| The two forks (nsdlib_F4A, ppmck_F4A) | The terms of their original repositories |
+| Dn-FamiTracker version (N-SPC700/Dn-FamiTracker) | Follows the license of [N-SPC700/Dn-FamiTracker](https://github.com/N-SPC700/Dn-FamiTracker) (`LICENSE.md`). The application itself is GPLv3 or later |
+
+### Origin of nsfplay
+
+`nsfplay/` is code handed down in the following order, with F4A added.
+
+1. **NSFPlay/NSFPlug** (Brezza, Digital Sound Antiques). The original code.
+2. **bbbradsmith/nsfplay** (Brad Smith). A fork of 1. Its `nsfplay/readme.txt` states: "the original code is understood to be freely distributable; the same permissive license applies to this version; it may be reused without restriction".
+3. **HoppingTappy/nsfplay**. A fork of 2. No license statement was added.
+4. This repository. 3 with F4A added.
+
+Notes:
+- `nsfplay/readme.txt` is still the text of 2 (Brad Smith). The part "This code is maintained by Brad Smith" does not apply to this repository. The permission text is Brad Smith's own statement.
+- The additions in 3 and 4 have no license statement of their own. The F4A-related additions in 4 are **BSD-2-Clause**, the same as the own work of this repository.
+- Third-party code bundled in `nsfplay/` follows its original terms. **A file with no license name follows the license of its original source.**
+  - `km6502` (`xgm/devices/CPU/km6502/`): `nsfplay/xgm/readme.txt` says it is public domain.
+  - `emu2149`, `emu2212`, `emu2413` (Mitsutaka Okazaki): follow the notice of each file in `xgm/devices/Sound/legacy/` (a file with no license name follows the license of its original source).
+  - The headers of the Winamp 2 SDK (Nullsoft) and the KbMedia Player SDK (Kobarin): the copyright belongs to each original author (`nsfplay/xgm/readme.txt`).
+
+---
+
+# 日本語
+
 [HoppingTappy/nsfplay](https://github.com/HoppingTappy/nsfplay) に、架空の拡張音源 **F4A**(Famicom 4bit ADPCM)を追加したフォークと、F4A 用のツール類。
+
 
 ## ダウンロード
 
