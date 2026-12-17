@@ -100,6 +100,7 @@ It also works without opening the window.
 - It has been built and run on Linux only. Windows and Mac are not confirmed.
 - The PVI layout follows two PVI files at hand (808.PVI and 909.PVI) and the F4A model. It has not been checked by playing on a real PC-98 player.
 - The encoder picks the nearest value for each sample, one at a time. Quiet samples (amplitude around 2000) get a low SNR of 15–17 dB. This is thought to come from the minimum step of ADPCM, but it has not been confirmed.
+- **Upper limit of the PVI size**: this tool can make a PVI whose data part is up to 0xFFFE units (about 2MB). **The real hardware, however, loads only up to 0x1FFF00 bytes (65,528 units; the last end address in the table is 0xFFF7)**. A larger PVI is refused with `F4A data too big`. The emulator (nsfplay) plays up to 2MB, so a PVI that plays in the emulator may not load on the real hardware. For the real hardware, keep the data part at 0x1FFF00 bytes or less. A PVI close to 2MB also takes a long time to load.
 - The F4A volume (MASTER 0.09) is a provisional value. It will be revisited with real hardware and real songs.
 
 ## 7. Related files

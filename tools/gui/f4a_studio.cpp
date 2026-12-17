@@ -326,6 +326,14 @@ struct App
     }
     if (blobs.empty()) { pvi_msg = TR("No samples.", "サンプルがありません。"); return; }
     std::string err;
+    {   // real hardware loads at most 0x1FFF00 bytes of PVI data (last 256 bytes of the window are reserved)
+        size_t total = 0; for (auto &b : blobs) total += b.size();
+        if (total > 0x1FFF00) {
+            char m[256]; snprintf(m, sizeof m, TR("Total ADPCM data %zu bytes exceeds the real-hardware limit 0x1FFF00 (2,096,896 bytes). Remove samples or lower the sample rate.",
+                "ADPCM データが %zu バイトで、実機の上限 0x1FFF00 バイトを超えています。サンプルを減らすか、サンプルレートを下げてください。"), total);
+            pvi_msg = m; return;
+        }
+    }
     if (!pvi::build(blobs, delta(), pvi_file, entries, err)) { pvi_msg = err; return; }
     for (size_t i = 0; i < samples.size(); i++) samples[i].entry = entries[i];
     pvi_ok = true; dirty = false;
